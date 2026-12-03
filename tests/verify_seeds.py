@@ -19,6 +19,7 @@ class ItemClassification:
     progression = 1
     useful = 2
     filler = 3
+    trap = 4
 
 sys.modules['BaseClasses'].ItemClassification = ItemClassification
 sys.modules['BaseClasses'].Tutorial = type('Tutorial', (object,), {})
@@ -194,6 +195,9 @@ def get_reachable_locations(multiworld, player, state):
                     if loc.can_reach(state):
                         reachable_locations.add(loc.name)
                         changed = True
+
+        state.reachable_regions.update(reachable_regions)
+        state.reachable_locations.update(reachable_locations)
                         
     return reachable_locations
 
@@ -234,7 +238,10 @@ def assumed_fill(multiworld, player, item_pool, locations, exclude_locations=Non
         placement[target_loc] = item
 
     # Place remaining non-progression items
-    remaining_locs = [loc for loc in location_names if loc not in placement]
+    remaining_locs = [
+        loc for loc in location_names
+        if loc not in placement and (exclude_locations is None or loc not in exclude_locations)
+    ]
     for item in other_items:
         if not remaining_locs:
             break
@@ -321,6 +328,12 @@ def run_verification(num_seeds=100):
                 locations.extend(region.locations)
                 
             item_pool = list(multiworld.itempool)
+
+            expected_slots = len(locations) - len(world.options.exclude_locations.value)
+            if len(item_pool) != expected_slots:
+                raise AssertionError(
+                    f"Item pool has {len(item_pool)} entries for {expected_slots} available locations"
+                )
             
             # 3. Place items using Assumed Fill
             placement = assumed_fill(multiworld, player, item_pool, locations, world.options.exclude_locations.value)

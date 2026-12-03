@@ -22,6 +22,7 @@ obj/
 *.runtimeconfig.json
 apworld/build/
 output/
+dist/
 
 # Local game installation and BepInEx runtime
 BepInEx/

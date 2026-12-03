@@ -6,6 +6,7 @@ using Archipelago.MultiClient.Net;
 using Archipelago.MultiClient.Net.Enums;
 using Archipelago.MultiClient.Net.Packets;
 using System;
+using System.Reflection;
 using System.Linq;
 using System.Collections.Concurrent;
 using HarmonyLib;
@@ -40,6 +41,15 @@ namespace KTCArchipelagoClient
         public static Player LocalPlayer;
         public static bool InfiniteStaminaEnabled = false;
         public static int BoatUsesSetting = 1; // 1 = standard behavior
+        public static int RequiredPortals = 10;
+        public static bool DeathLinkEnabled = false;
+        public static bool ShuffleTechsEnabled = true;
+        public static bool RandomizeMountsEnabled = true;
+        public static bool RandomizeHermitsEnabled = true;
+        private static int _destroyedPortalCount = 0;
+        private static bool _goalSent = false;
+        private static readonly System.Collections.Generic.HashSet<string> _destroyedPortalLocations = new System.Collections.Generic.HashSet<string>();
+        private static readonly System.Collections.Generic.HashSet<string> _pendingPortalLocations = new System.Collections.Generic.HashSet<string>();
         
         public static ArchipelagoSession Session;
         public static ConcurrentQueue<Action> mainThreadQueue = new ConcurrentQueue<Action>();
@@ -50,27 +60,80 @@ namespace KTCArchipelagoClient
         public static readonly object itemsLock = new object();
         public static ConcurrentQueue<string> incomingChat = new ConcurrentQueue<string>();
         public static Plugin Instance;
+        private static int _connectionInProgress;
         
         public static DeathLinkService DeathLinkService;
         public static bool IsDyingFromDeathLink = false;
 
         private static string _currentBannerText = "";
         private static float _bannerTimeRemaining = 0f;
+        private static bool _nativeBannerActive = false;
 
         public static void ShowItemBanner(string text)
         {
             _currentBannerText = text;
-            _bannerTimeRemaining = 5f;
             Log.LogInfo($"[Banner] {text}");
+            _nativeBannerActive = TryShowNativeNotification(text);
+            _bannerTimeRemaining = _nativeBannerActive ? 0f : 5f;
+            incomingChat.Enqueue($"<color=yellow>{text}</color>");
+        }
+
+        public static float BannerTimeRemaining => _bannerTimeRemaining;
+
+        public static void AdvanceBanner(float deltaTime)
+        {
+            if (_bannerTimeRemaining <= 0f) return;
+            _bannerTimeRemaining = Math.Max(0f, _bannerTimeRemaining - deltaTime);
+        }
+
+        public static void QueuePortalCheck(string locationName)
+        {
+            _pendingPortalLocations.Add(locationName);
+            FlushPendingPortalChecks();
+        }
+
+        public static void FlushPendingPortalChecks()
+        {
+            if (!HasIronTech() || !HasBombBlueprint()) return;
+            var ready = new System.Collections.Generic.List<string>(_pendingPortalLocations);
+            foreach (var locationName in ready)
+            {
+                _pendingPortalLocations.Remove(locationName);
+                RecordDestroyedPortal(locationName);
+            }
+        }
+
+        private static bool TryShowNativeNotification(string text)
+        {
+            try
+            {
+                var game = Managers.Inst?.game;
+                if (game == null) return false;
+                var overlayProperty = game.GetType().GetProperty("interfaceOverlay");
+                var overlay = overlayProperty?.GetValue(game, null);
+                if (overlay == null) return false;
+                var method = overlay.GetType().GetMethod("AddNotification", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                if (method == null) return false;
+                var parameters = method.GetParameters();
+                if (parameters.Length == 4)
+                {
+                    method.Invoke(overlay, new object[] { text, string.Empty, null, true });
+                    return true;
+                }
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Log?.LogDebug($"Native notification unavailable: {ex.Message}");
+                return false;
+            }
         }
 
         public static void DrawBanner()
         {
+            if (_nativeBannerActive) return;
             if (_bannerTimeRemaining > 0)
             {
-                _bannerTimeRemaining -= Time.unscaledDeltaTime;
-                if (_bannerTimeRemaining < 0) _bannerTimeRemaining = 0;
-
                 GUIStyle style = new GUIStyle(GUI.skin.label);
                 style.fontSize = 28;
                 style.normal.textColor = Color.yellow;
@@ -253,13 +316,17 @@ namespace KTCArchipelagoClient
                 url = "ws://" + url;
             }
 
-            Log.LogInfo($"Attempting to connect to Archipelago at {url}:{ConfigServerPort.Value} as '{ConfigSlotName.Value}'...");
-
             var oldContext = System.Threading.SynchronizationContext.Current;
             System.Threading.SynchronizationContext.SetSynchronizationContext(null);
             try
             {
-                var uri = new Uri($"{url}:{ConfigServerPort.Value}/");
+                var uri = new Uri(url.Contains("://") ? url : $"{url}:{ConfigServerPort.Value}", UriKind.Absolute);
+                if (uri.IsDefaultPort)
+                {
+                    var builder = new UriBuilder(uri) { Port = ConfigServerPort.Value };
+                    uri = builder.Uri;
+                }
+                Log.LogInfo($"Attempting to connect to Archipelago at {uri} as '{ConfigSlotName.Value}'...");
                 Session = ArchipelagoSessionFactory.CreateSession(uri.ToString());
 
                 // Inject custom UnityClientWebSocketHelper to bypass broken ClientWebSocket/deadlocks in Unity IL2CPP
@@ -320,6 +387,13 @@ namespace KTCArchipelagoClient
                         BoatUsesSetting = 1; // padrão
                     }
 
+                    RequiredPortals = ReadSlotInt(success.SlotData, "required_portals", 10);
+                    DeathLinkEnabled = ReadSlotBool(success.SlotData, "death_link", false);
+                    ShuffleTechsEnabled = ReadSlotBool(success.SlotData, "shuffle_techs", true);
+                    RandomizeMountsEnabled = ReadSlotBool(success.SlotData, "randomize_mounts", true);
+                    RandomizeHermitsEnabled = ReadSlotBool(success.SlotData, "randomize_hermits", true);
+                    ResetPortalProgress();
+
                     Session.Items.ItemReceived += (helper) =>
                     {
                         var itemName = helper.PeekItemName();
@@ -360,7 +434,13 @@ namespace KTCArchipelagoClient
                             }
                             
                             UpdateFromArchipelago();
+                            FlushPendingPortalChecks();
                         });
+
+                        // ItemReceived fires once for each queued item. Dequeue it
+                        // after scheduling the main-thread application so the next
+                        // callback can advance instead of repeating this item.
+                        helper.DequeueItem();
                     };
 
                     Session.MessageLog.OnMessageReceived += (message) =>
@@ -370,16 +450,19 @@ namespace KTCArchipelagoClient
                         incomingChat.Enqueue(text);
                     };
 
-                    DeathLinkService = Session.CreateDeathLinkService();
-                    DeathLinkService.EnableDeathLink();
-                    DeathLinkService.OnDeathLinkReceived += (deathLink) =>
+                    if (DeathLinkEnabled)
                     {
-                        Log.LogInfo($"Received DeathLink from {deathLink.Source}: {deathLink.Cause}");
-                        mainThreadQueue.Enqueue(() =>
+                        DeathLinkService = Session.CreateDeathLinkService();
+                        DeathLinkService.EnableDeathLink();
+                        DeathLinkService.OnDeathLinkReceived += (deathLink) =>
                         {
-                            ReceiveDeathLink(deathLink.Source, deathLink.Cause);
-                        });
-                    };
+                            Log.LogInfo($"Received DeathLink from {deathLink.Source}: {deathLink.Cause}");
+                            mainThreadQueue.Enqueue(() =>
+                            {
+                                ReceiveDeathLink(deathLink.Source, deathLink.Cause);
+                            });
+                        };
+                    }
                 }
                 else
                 {
@@ -471,8 +554,45 @@ namespace KTCArchipelagoClient
         }
 
         // Helper functions
+        private static int ReadSlotInt(System.Collections.Generic.Dictionary<string, object> slotData, string key, int fallback)
+        {
+            if (slotData == null || !slotData.TryGetValue(key, out var value)) return fallback;
+            try { return Convert.ToInt32(value); }
+            catch { return fallback; }
+        }
+
+        private static bool ReadSlotBool(System.Collections.Generic.Dictionary<string, object> slotData, string key, bool fallback)
+        {
+            if (slotData == null || !slotData.TryGetValue(key, out var value)) return fallback;
+            try { return Convert.ToBoolean(value); }
+            catch { return fallback; }
+        }
+
+        private static void ResetPortalProgress()
+        {
+            _destroyedPortalLocations.Clear();
+            _pendingPortalLocations.Clear();
+            _destroyedPortalCount = 0;
+            _goalSent = false;
+        }
+
+        public static void RecordDestroyedPortal(string locationName)
+        {
+            if (!_destroyedPortalLocations.Add(locationName)) return;
+            _destroyedPortalCount++;
+            CheckLocation(locationName);
+            if (!_goalSent && _destroyedPortalCount >= RequiredPortals && Session != null && Session.Socket.Connected)
+            {
+                var statusUpdate = new StatusUpdatePacket { Status = ArchipelagoClientState.ClientGoal };
+                Session.Socket.SendPacket(statusUpdate);
+                _goalSent = true;
+                ShowItemBanner("Kingdom Two Crowns complete!");
+            }
+        }
+
         public static bool HasStoneTech()
         {
+            if (!ShuffleTechsEnabled) return true;
             if (debugReceivedItems.Contains("Stone Technology")) return true;
             lock (itemsLock)
             {
@@ -482,6 +602,7 @@ namespace KTCArchipelagoClient
 
         public static bool HasIronTech()
         {
+            if (!ShuffleTechsEnabled) return true;
             if (debugReceivedItems.Contains("Iron Technology")) return true;
             lock (itemsLock)
             {
@@ -500,6 +621,7 @@ namespace KTCArchipelagoClient
 
         public static bool HasSteed(SteedType steedType)
         {
+            if (!RandomizeMountsEnabled) return true;
             string itemName = "";
             switch (steedType)
             {
@@ -561,6 +683,7 @@ namespace KTCArchipelagoClient
 
         public static bool HasHermit(Hermit.HermitType hermitType)
         {
+            if (!RandomizeHermitsEnabled) return true;
             string itemName = "";
             switch (hermitType)
             {
@@ -658,6 +781,11 @@ namespace KTCArchipelagoClient
         public static void Connect()
         {
             if (Session != null && Session.Socket.Connected) return;
+            if (System.Threading.Interlocked.Exchange(ref _connectionInProgress, 1) == 1)
+            {
+                incomingChat.Enqueue("<color=yellow>Connection already in progress.</color>");
+                return;
+            }
 
             System.Threading.Tasks.Task.Run(() =>
             {
@@ -668,6 +796,10 @@ namespace KTCArchipelagoClient
                 catch (Exception e)
                 {
                     Log.LogError($"Exception in Archipelago connection: {e}");
+                }
+                finally
+                {
+                    System.Threading.Volatile.Write(ref _connectionInProgress, 0);
                 }
             });
         }
@@ -921,7 +1053,7 @@ namespace KTCArchipelagoClient
     {
         public static void Prefix()
         {
-            if (Plugin.IsDyingFromDeathLink) return;
+            if (Plugin.IsDyingFromDeathLink || !Plugin.DeathLinkEnabled) return;
             Plugin.SendDeathLink(Plugin.ConfigSlotName.Value + " lost their crown.");
         }
     }
@@ -934,13 +1066,11 @@ namespace KTCArchipelagoClient
         public static void Postfix(Player __instance)
         {
             Plugin.LocalPlayer = __instance;
-            if (Plugin.InfiniteStaminaEnabled)
-            {
-                Player.DebugInfiniteStamina = true;
-            }
+            Player.DebugInfiniteStamina = Plugin.InfiniteStaminaEnabled;
 
             // Process main thread queue actions
-            while (Plugin.mainThreadQueue.TryDequeue(out var action))
+            const int maxActionsPerFrame = 32;
+            for (int actionCount = 0; actionCount < maxActionsPerFrame && Plugin.mainThreadQueue.TryDequeue(out var action); actionCount++)
             {
                 try
                 {
@@ -1057,21 +1187,21 @@ namespace KTCArchipelagoClient
 
             if (newAge == TechnologyAge.Stone)
             {
-                Plugin.CheckLocation("Island 2 - Stone Mine");
                 if (!Plugin.HasStoneTech())
                 {
                     Plugin.Log.LogInfo("Blocking Stone Tech upgrade - missing Archipelago item.");
                     return false;
                 }
+                Plugin.CheckLocation("Island 2 - Stone Mine");
             }
             else if (newAge == TechnologyAge.Iron)
             {
-                Plugin.CheckLocation("Island 4 - Iron Mine");
-                if (!Plugin.HasIronTech())
+                if (!Plugin.HasStoneTech() || !Plugin.HasIronTech())
                 {
-                    Plugin.Log.LogInfo("Blocking Iron Tech upgrade - missing Archipelago item.");
+                    Plugin.Log.LogInfo("Blocking Iron Tech upgrade - missing Stone or Iron Archipelago item.");
                     return false;
                 }
+                Plugin.CheckLocation("Island 4 - Iron Mine");
             }
 
             return true;
@@ -1276,11 +1406,17 @@ namespace KTCArchipelagoClient
 
                 if (__instance.type == Portal.Type.Dock)
                 {
-                    Plugin.CheckLocation($"Island {islandNum} - Dock Portal");
+                    Plugin.RecordDestroyedPortal($"Island {islandNum} - Dock Portal");
                 }
                 else if (__instance.type == Portal.Type.Cliff)
                 {
-                    Plugin.CheckLocation($"Island {islandNum} - Cliff Portal");
+                    if (!Plugin.HasIronTech() || !Plugin.HasBombBlueprint())
+                    {
+                        Plugin.Log.LogInfo("Queueing cliff portal check until Iron Technology and Bomb Blueprint are received.");
+                        Plugin.QueuePortalCheck($"Island {islandNum} - Cliff Portal");
+                        return;
+                    }
+                    Plugin.RecordDestroyedPortal($"Island {islandNum} - Cliff Portal");
                 }
             }
         }
@@ -1896,45 +2032,25 @@ namespace KTCArchipelagoClient
         }
     }
 
-    // --- Softlock Prevention Patch ---
-    // Since we don't have the exact spawner class, we hook into when the Player receives currency.
-    // When the player picks up a Coin, there is a 2% chance it turns into a Gem in their wallet.
-    [HarmonyPatch(typeof(Wallet), nameof(Wallet.AddCurrency), new Type[] { typeof(CurrencyType), typeof(int) })]
-    public static class Player_AddCurrency_Gem_Softlock_Patch
-    {
-        public static void Prefix(ref CurrencyType __0, ref int __1)
-        {
-            try
-            {
-                if (__0 == CurrencyType.Coins && UnityEngine.Random.value <= 0.02f)
-                {
-                    Plugin.Log.LogInfo("2% chance hit: Picked up a coin, but pocketed a Gem instead!");
-                    __0 = CurrencyType.Gems;
-                    Plugin.incomingChat.Enqueue("<color=yellow>[Archipelago] Pocketed a Gem (2% chance)!</color>");
-                    Plugin.ShowItemBanner("Pocketed a Gem!");
-                }
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.LogError($"Error in Player_AddCurrency_Gem_Softlock_Patch: {ex.Message}");
-            }
-        }
-    }
-
     [HarmonyPatch]
     public static class Boat_Crash_Patch
     {
         private static Boat _currentTrackedBoat = null;
         private static int _currentBoatUsesLeft = 0;
 
+        public static bool Prepare()
+        {
+            return typeof(Boat).GetMethod("Crash", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance) != null
+                || typeof(Boat).GetMethod("Wreck", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance) != null;
+        }
+
         public static System.Reflection.MethodBase TargetMethod()
         {
             var type = typeof(Boat);
-            if (type == null) return typeof(Plugin).GetMethod(nameof(Plugin.DummyMethod));
             var method = type.GetMethod("Crash", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
             if (method == null)
                 method = type.GetMethod("Wreck", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            return method ?? typeof(Plugin).GetMethod(nameof(Plugin.DummyMethod));
+            return method;
         }
 
         public static bool Prefix(Boat __instance)

@@ -43,12 +43,6 @@ item_table: List[KTCItem] = [
     KTCItem("Statue of Scythe", BASE_ID + 24, "useful"),
     KTCItem("Statue of Knights", BASE_ID + 25, "useful"),
 
-    # Island Tickets (Progression)
-    KTCItem("Island 2 Ticket", BASE_ID + 50, "progression"),
-    KTCItem("Island 3 Ticket", BASE_ID + 51, "progression"),
-    KTCItem("Island 4 Ticket", BASE_ID + 52, "progression"),
-    KTCItem("Island 5 Ticket", BASE_ID + 53, "progression"),
-
     # Traps
     KTCItem("Winter Trap", BASE_ID + 80, "trap"),
     KTCItem("Greed Attack Trap", BASE_ID + 81, "trap"),

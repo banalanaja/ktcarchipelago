@@ -17,8 +17,8 @@ Antes de começar, certifique-se de ter os seguintes itens:
 
 O arquivo `.apworld` contém toda a definição de itens, localizações e lógica do Kingdom Two Crowns para que o gerador do Archipelago saiba como criar a seed.
 
-1. Localize o arquivo `KingdomTwoCrowns.apworld` no diretório raiz deste projeto.
-2. Copie o arquivo `KingdomTwoCrowns.apworld`.
+1. Gere o pacote `.apworld` com `python scripts/build_apworld.py`.
+2. Copie o arquivo gerado `KingdomTwoCrowns.apworld`.
 3. Vá para a pasta de instalação dos mundos do seu Archipelago.
    * No **Windows**, o caminho padrão geralmente é:
      `C:\Users\<SeuUsuario>\AppData\Local\Programs\Archipelago\lib\worlds`
@@ -31,7 +31,7 @@ O arquivo `.apworld` contém toda a definição de itens, localizações e lógi
 
 Cada jogador precisa de um arquivo de configuração `.yaml` que dita as opções da partida. 
 
-1. Localize o arquivo de exemplo em [KingdomTwoCrowns.yaml](file:///c:/Users/Luis%20Miguel/Gemini%20CLI%20pasta/Kingdom%20Two%20Crowns%20Archipelago/yaml/KingdomTwoCrowns.yaml).
+1. Localize o arquivo de exemplo em [yaml/KingdomTwoCrowns.yaml](yaml/KingdomTwoCrowns.yaml).
 2. Renomeie-o para o nome que deseja usar no jogo (por exemplo, `SeuNome.yaml`) e abra-o com qualquer editor de texto.
 3. Altere o campo `name: YourPlayerName` para o seu nome de jogador (sem acentos ou caracteres especiais).
 4. Ajuste as opções conforme sua preferência. Veja as opções disponíveis:
@@ -75,7 +75,7 @@ Para conectar o jogo ao servidor do Archipelago, você deve rodar o jogo com o c
 
 Os arquivos modificados já estão prontos no diretório deste projeto:
 1. Certifique-se de que a pasta `BepInEx` está localizada na pasta raiz do seu jogo **Kingdom Two Crowns** (onde fica o executável `KingdomTwoCrowns.exe`).
-2. Certifique-se de que a DLL `KTCArchipelagoClient.dll` está presente na pasta `BepInEx/plugins/`.
+2. Compile o cliente informando `-p:KtcGameRoot="C:\\Games\\Kingdom Two Crowns"` ou copie a DLL resultante para `BepInEx/plugins/`.
 
 *(Nota: O projeto já está pré-configurado de fábrica para que toda compilação coloque a DLL atualizada na pasta BepInEx automaticamente).*
 
@@ -84,7 +84,8 @@ Os arquivos modificados já estão prontos no diretório deste projeto:
 ## 6. Conectando e Jogando
 
 1. Abra o jogo `KingdomTwoCrowns.exe`.
-2. A janela do cliente do Archipelago (uma interface cinza e limpa) aparecerá sobreposta à tela do jogo.
+2. A HUD nativa exibe notificações de itens e estado. A janela auxiliar de conexão
+   aparece sobreposta à tela do jogo quando você pressiona F11.
 3. Insira as credenciais de acesso nos respectivos campos da aba de conexão:
    * **Host / Address**: O IP/porta do servidor (ex: `archipelago.gg:12345` ou `localhost:38281`).
    * **Slot Name**: O nome do seu jogador definido no YAML (exatamente igual, respeitando maiúsculas/minúsculas).

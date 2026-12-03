@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Net.WebSockets;
 using System.Text;
@@ -118,7 +119,7 @@ namespace KTCArchipelagoClient
             Plugin.Log.LogInfo("UnityClientWebSocketHelper: ReceiveLoop background thread started!");
             var buffer = new byte[8192];
             var segment = new ArraySegment<byte>(buffer);
-            var jsonBuilder = new StringBuilder();
+            using var messageBytes = new MemoryStream();
 
             try
             {
@@ -146,13 +147,12 @@ namespace KTCArchipelagoClient
                             return;
                         }
                         
-                        var text = Encoding.UTF8.GetString(buffer, 0, result.Count);
-                        jsonBuilder.Append(text);
+                        messageBytes.Write(buffer, 0, result.Count);
                     }
                     while (!result.EndOfMessage);
 
-                    var fullJson = jsonBuilder.ToString();
-                    jsonBuilder.Clear();
+                    var fullJson = Encoding.UTF8.GetString(messageBytes.ToArray());
+                    messageBytes.SetLength(0);
 
                     Plugin.Log.LogInfo($"UnityClientWebSocketHelper: Reassembled full packet JSON: {fullJson}");
 
@@ -162,7 +162,16 @@ namespace KTCArchipelagoClient
                         fullJson = System.Text.RegularExpressions.Regex.Replace(fullJson, @"""type""\s*:\s*""hint_status""", "\"type\":\"text\"");
                         fullJson = fullJson.Replace("\"hint_status\"", "\"text\"");
                         
-                        var packets = JsonConvert.DeserializeObject<List<ArchipelagoPacketBase>>(fullJson, packetConverter);
+                        List<ArchipelagoPacketBase> packets;
+                        try
+                        {
+                            packets = JsonConvert.DeserializeObject<List<ArchipelagoPacketBase>>(fullJson, packetConverter);
+                        }
+                        catch (JsonException ex)
+                        {
+                            Plugin.Log.LogError($"Ignoring malformed Archipelago packet: {ex.Message}");
+                            continue;
+                        }
                         if (packets != null)
                         {
                             Plugin.Log.LogInfo($"UnityClientWebSocketHelper: Successfully deserialized {packets.Count} packet(s).");

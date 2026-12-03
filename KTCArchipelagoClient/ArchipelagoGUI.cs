@@ -35,7 +35,6 @@ namespace KTCArchipelagoClient
 
         private static readonly string[] _apItems = new string[]
         {
-            "Wood Technology",
             "Stone Technology",
             "Iron Technology",
             "Standard Horse",
@@ -61,7 +60,11 @@ namespace KTCArchipelagoClient
             "Statue of Scythe",
             "Statue of Knights",
             "Coin Pouch",
-            "Bomb Blueprint"
+            "Gem Bag",
+            "Bomb Blueprint",
+            "Winter Trap",
+            "Greed Attack Trap",
+            "Wild Boar Trap"
         };
 
         // Connection fields (populated once from config, then editable live)
@@ -97,6 +100,8 @@ namespace KTCArchipelagoClient
         // ── Called every frame from Plugin.RunGUIFrame (Harmony Camera.OnGUI) ─
         public static void Tick()
         {
+            if (Plugin.BannerTimeRemaining > 0f)
+                Plugin.AdvanceBanner(Time.unscaledDeltaTime);
             // Lazy-init display fields from config
             if (!_initialised)
             {
@@ -131,7 +136,7 @@ namespace KTCArchipelagoClient
         public static void OnGUI()
         {
             if (!_windowVisible) return;
-            if (Camera.current != null && Camera.main != null && Camera.current != Camera.main) return;
+            if (Camera.current != null && (Camera.main == null || Camera.current != Camera.main)) return;
 
             _windowRect = GUILayout.Window(
                 9981,
@@ -339,7 +344,7 @@ namespace KTCArchipelagoClient
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Hint Gems")) Plugin.SendChatMessage("!hint Gems");
             if (GUILayout.Button("Hint Hermits")) Plugin.SendChatMessage("!hint Stable Hermit");
-            if (GUILayout.Button("Hint Portals")) Plugin.SendChatMessage("!hint Dock Portal");
+            if (GUILayout.Button("Hint Coin Pouch")) Plugin.SendChatMessage("!hint Coin Pouch");
             if (GUILayout.Button("Hint Statues")) Plugin.SendChatMessage("!hint Statue of Archery");
             GUILayout.EndHorizontal();
         }
@@ -567,7 +572,7 @@ namespace KTCArchipelagoClient
             GUILayout.Space(12);
             GUILayout.Label("Simulate Game Check Events:");
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Gem Chest I-1"))  Plugin.CheckLocation("Island 1 - Gem Chest");
+            if (GUILayout.Button("Merchant I-1"))  Plugin.CheckLocation("Island 1 - Merchant Spawn");
             if (GUILayout.Button("Stone Mine I-2"))  Plugin.CheckLocation("Island 2 - Stone Mine");
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
@@ -633,9 +638,12 @@ namespace KTCArchipelagoClient
                 var btnStyle = new GUIStyle(GUI.skin.button) { richText = true };
                 if (GUILayout.Button(mockLabel, btnStyle, GUILayout.Width(110)))
                 {
-                    if (hasMock) Plugin.debugReceivedItems.Remove(item);
-                    else         Plugin.debugReceivedItems.Add(item);
-                    Plugin.UpdateFromArchipelago();
+                    if (_cheatsUnlocked)
+                    {
+                        if (hasMock) Plugin.debugReceivedItems.Remove(item);
+                        else         Plugin.debugReceivedItems.Add(item);
+                        Plugin.UpdateFromArchipelago();
+                    }
                 }
                 
                 GUILayout.EndHorizontal();

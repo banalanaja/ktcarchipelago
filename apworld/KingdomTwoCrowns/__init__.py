@@ -25,13 +25,29 @@ class KingdomTwoCrownsWorld(World):
     options_dataclass = KingdomTwoCrownsOptions
 
     def create_items(self):
-        # Programmatically exclude Cliff Portals from having progression items
+        # Cliff portals are checks in the client, but never receive progression
+        # items. Archipelago may still place filler there.
         for i in range(1, 6):
             self.options.exclude_locations.value.add(f"Island {i} - Cliff Portal")
 
-        # 1. Add all standard items to the pool
-        item_pool = []
+        # Build the pool from the options instead of silently treating every
+        # configuration as the default one.
+        enabled_items = []
         for item in item_table:
+            if item.name in {"Starter Horse"}:
+                continue
+            if item.name in {"Stone Technology", "Iron Technology"} and not self.options.shuffle_techs.value:
+                continue
+            if item.name in {"Stable Hermit", "Baker Hermit", "Ballista Hermit", "Berserker Hermit", "Brewery Hermit", "Horn Hermit"} and not self.options.randomize_hermits.value:
+                continue
+            if item.name in {"Standard Horse", "Draft Horse", "Wild Boar", "Warhorse", "Bear", "Lizard", "Unicorn", "Griffin", "Reindeer", "Undead Horse", "Sea Horse"} and not self.options.randomize_mounts.value:
+                continue
+            if item.classification == "trap":
+                continue
+            enabled_items.append(item)
+
+        item_pool = []
+        for item in enabled_items:
             if item.classification == "progression":
                 classification = ItemClassification.progression
             elif item.classification == "useful":
@@ -41,10 +57,17 @@ class KingdomTwoCrownsWorld(World):
             ap_item = KingdomTwoCrownsItem(item.name, classification, item.id, self.player)
             item_pool.append(ap_item)
 
-        # 2. Fill the remaining locations with filler items (Coins/Gems)
-        total_locations = len(location_table)
-        remaining_slots = total_locations - len(item_pool)
-        
+        # Replace a deterministic percentage of filler slots with traps.
+        excluded_locations = set(self.options.exclude_locations.value)
+        total_locations = len(location_table) - len(excluded_locations)
+        remaining_slots = max(0, total_locations - len(item_pool))
+        trap_items = [item for item in item_table if item.classification == "trap"]
+        trap_count = min(remaining_slots, remaining_slots * self.options.trap_percentage.value // 100)
+        for index in range(trap_count):
+            trap = trap_items[index % len(trap_items)]
+            item_pool.append(KingdomTwoCrownsItem(trap.name, ItemClassification.trap, trap.id, self.player))
+
+        remaining_slots = max(0, total_locations - len(item_pool))
         for _ in range(remaining_slots):
             filler_item = KingdomTwoCrownsItem("Coin Pouch", ItemClassification.filler, 70099, self.player)
             item_pool.append(filler_item)
@@ -55,7 +78,7 @@ class KingdomTwoCrownsWorld(World):
         create_regions(self.multiworld, self.player)
 
     def set_rules(self):
-        set_rules(self.multiworld, self.player)
+        set_rules(self.multiworld, self.player, self.options)
 
         required_portals = self.options.required_portals.value
 
@@ -76,5 +99,10 @@ class KingdomTwoCrownsWorld(World):
 
     def fill_slot_data(self) -> dict:
         return {
-            "boat_uses": self.options.boat_uses.value
+            "boat_uses": self.options.boat_uses.value,
+            "required_portals": self.options.required_portals.value,
+            "death_link": bool(self.options.death_link.value),
+            "shuffle_techs": bool(self.options.shuffle_techs.value),
+            "randomize_mounts": bool(self.options.randomize_mounts.value),
+            "randomize_hermits": bool(self.options.randomize_hermits.value),
         }

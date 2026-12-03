@@ -47,6 +47,9 @@ class DummyState:
             raise AssertionError(f"Item '{item}' referenced in rules does not exist in Items.py")
         return True
 
+    def can_reach(self, target_name, type_str, player):
+        return True
+
 class DummyLocation:
     def __init__(self, name):
         self.name = name

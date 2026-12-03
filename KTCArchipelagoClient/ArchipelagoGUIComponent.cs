@@ -15,6 +15,10 @@ namespace KTCArchipelagoClient
 
         private float autoLoadTimer = 1.5f;
         private bool autoLoadAttempted = false;
+        private bool overlayWasActive;
+        private bool savedCursorVisible;
+        private CursorLockMode savedCursorLockState;
+        private bool savedForceVisibleCursor;
 
         public void Update()
         {
@@ -25,7 +29,8 @@ namespace KTCArchipelagoClient
             }
 
             // Enter key toggles HUD chat if main F11 menu is closed
-            if (!ArchipelagoGUIRenderer.IsWindowVisible && !ArchipelagoGUIRenderer.IsHUDChatActive && Input.GetKeyDown(KeyCode.Return))
+            bool isPlaying = Managers.Inst != null && Managers.Inst.game != null && Managers.Inst.game.state == Game.State.Playing;
+            if (isPlaying && !ArchipelagoGUIRenderer.IsWindowVisible && !ArchipelagoGUIRenderer.IsHUDChatActive && Input.GetKeyDown(KeyCode.Return))
             {
                 ArchipelagoGUIRenderer.ActivateHUDChat();
             }
@@ -33,8 +38,16 @@ namespace KTCArchipelagoClient
             // Tick GUI state
             ArchipelagoGUIRenderer.Tick();
 
+            bool overlayActive = ArchipelagoGUIRenderer.IsVisible;
+            if (overlayActive && !overlayWasActive)
+            {
+                savedCursorVisible = Cursor.visible;
+                savedCursorLockState = Cursor.lockState;
+                savedForceVisibleCursor = CursorSystem.InstExists && CursorSystem.Inst.forceVisibleCursor;
+            }
+
             // Force mouse visibility and unlock if GUI is visible
-            if (ArchipelagoGUIRenderer.IsVisible)
+            if (overlayActive)
             {
                 Cursor.visible = true;
                 Cursor.lockState = CursorLockMode.None;
@@ -52,11 +65,16 @@ namespace KTCArchipelagoClient
             }
             else
             {
-                if (CursorSystem.InstExists && CursorSystem.Inst.forceVisibleCursor)
+                if (overlayWasActive)
+                {
+                    Cursor.visible = savedCursorVisible;
+                    Cursor.lockState = savedCursorLockState;
+                }
+                if (CursorSystem.InstExists && CursorSystem.Inst.forceVisibleCursor != savedForceVisibleCursor)
                 {
                     try
                     {
-                        CursorSystem.Inst.SetForceVisibleCursor(false);
+                        CursorSystem.Inst.SetForceVisibleCursor(savedForceVisibleCursor);
                     }
                     catch (Exception ex)
                     {
@@ -64,6 +82,7 @@ namespace KTCArchipelagoClient
                     }
                 }
             }
+            overlayWasActive = overlayActive;
 
             // Auto-load logic - only count down when game is fully in Menu state
             if (Plugin.ConfigAutoLoadSave != null && Plugin.ConfigAutoLoadSave.Value && !autoLoadAttempted)
@@ -90,6 +109,7 @@ namespace KTCArchipelagoClient
 
         public void OnGUI()
         {
+            if (Camera.current != null && (Camera.main == null || Camera.current != Camera.main)) return;
             Plugin.DrawBanner();
             ArchipelagoGUIRenderer.OnGUI();
             ArchipelagoGUIRenderer.DrawHUDChat();

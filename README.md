@@ -49,6 +49,9 @@ dotnet build KTCArchipelagoClient/KTCArchipelagoClient.csproj `
   -p:KtcGameRoot="C:\Games\Kingdom Two Crowns"
 ```
 
+Com as assemblies IL2CPP atuais, a compilação validada gera 0 erros e pode
+apresentar avisos de conflito de versões vindos das DLLs do BepInEx.
+
 Consulte [TUTORIAL.md](TUTORIAL.md) para instalar o `.apworld`, gerar uma seed
 e configurar o cliente.
 
