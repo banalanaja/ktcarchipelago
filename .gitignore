@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# .NET / IDE
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+
+# Build and generated packages
+*.zip
+*.apworld
+*.dll
+*.pdb
+*.deps.json
+*.runtimeconfig.json
+apworld/build/
+output/
+
+# Local game installation and BepInEx runtime
+BepInEx/
+KingdomTwoCrowns_Data/
+KingdomTwoCrowns.exe
+GameAssembly.dll
+UnityPlayer.dll
+UnityCrashHandler*.exe
+*_Data/
+_CommonRedist/
+
+# Local inspection output
+scratch/
+InspectApp/
+TypeDumper/bin/
+TypeDumper/obj/
+*.log

@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>10.0</LangVersion>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <!-- Override this when the repository is outside the KTC installation. -->
+    <KtcGameRoot Condition="'$(KtcGameRoot)' == ''">$(MSBuildProjectDirectory)\..</KtcGameRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Archipelago.MultiClient.Net" Version="4.2.1" />
+    <PackageReference Include="WebSocketSharp-netstandard" Version="1.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx.Core">
+      <HintPath>$(KtcGameRoot)\BepInEx\core\BepInEx.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="BepInEx.Unity.IL2CPP">
+      <HintPath>$(KtcGameRoot)\BepInEx\core\BepInEx.Unity.IL2CPP.dll</HintPath>
+    </Reference>
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>$(KtcGameRoot)\BepInEx\core\Il2CppInterop.Runtime.dll</HintPath>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(KtcGameRoot)\BepInEx\core\0Harmony.dll</HintPath>
+    </Reference>
+    <Reference Include="Il2CppInterop.HarmonySupport">
+      <HintPath>$(KtcGameRoot)\BepInEx\core\Il2CppInterop.HarmonySupport.dll</HintPath>
+    </Reference>
+
+    <!-- Unity Interop -->
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(KtcGameRoot)\BepInEx\interop\UnityEngine.CoreModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(KtcGameRoot)\BepInEx\interop\UnityEngine.IMGUIModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(KtcGameRoot)\BepInEx\interop\UnityEngine.InputLegacyModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(KtcGameRoot)\BepInEx\interop\UnityEngine.UI.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(KtcGameRoot)\BepInEx\interop\UnityEngine.TextRenderingModule.dll</HintPath>
+    </Reference>
+
+    <Reference Include="Rewired_Core">
+      <HintPath>$(KtcGameRoot)\BepInEx\interop\Rewired_Core.dll</HintPath>
+    </Reference>
+    <!-- Game Code -->
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(KtcGameRoot)\BepInEx\interop\Assembly-CSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="Haglet-Assembly-CSharp-02">
+      <HintPath>$(KtcGameRoot)\BepInEx\interop\Haglet-Assembly-CSharp-02.dll</HintPath>
+    </Reference>
+    <Reference Include="Il2Cppmscorlib">
+      <HintPath>$(KtcGameRoot)\BepInEx\interop\Il2Cppmscorlib.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <Message Text="Copying plugin to BepInEx plugins folder..." Importance="high" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(KtcGameRoot)\BepInEx\plugins\" />
+    <Copy SourceFiles="$(TargetDir)Archipelago.MultiClient.Net.dll" DestinationFolder="$(KtcGameRoot)\BepInEx\plugins\" />
+    <Copy SourceFiles="$(TargetDir)websocket-sharp.dll" DestinationFolder="$(KtcGameRoot)\BepInEx\plugins\" />
+    <Copy SourceFiles="$(TargetDir)Newtonsoft.Json.dll" DestinationFolder="$(KtcGameRoot)\BepInEx\plugins\" />
+  </Target>
+</Project>

@@ -1,0 +1,40 @@
+# Archipelago Player Settings Template for Kingdom Two Crowns
+# Rename this file to PlayerName.yaml and place it in the Players folder of your Archipelago generator.
+
+description: Default settings for Kingdom Two Crowns
+name: YourPlayerName
+game: Kingdom Two Crowns
+
+Kingdom Two Crowns:
+  # How many total Greed Portals (Dock Portals + Cliff Portals) must be destroyed to win the game.
+  # Range: 1-10
+  required_portals: 10
+
+  # Whether Mounts should be randomized across the archipelago.
+  # Options: true, false
+  randomize_mounts: true
+
+  # Whether Hermits should be randomized across the archipelago.
+  # Options: true, false
+  randomize_hermits: true
+
+  # Whether Stone and Iron technologies should be shuffled as progression items.
+  # Options: true, false
+  shuffle_techs: true
+
+  # Percentage of filler items (like extra coins) replaced with harmful traps (Winter, Greed waves, Boars).
+  # Range: 0-100
+  trap_percentage: 10
+
+  # Link your death/loss of crown with other players in the seed.
+  # Options: true, false
+  death_link: false
+
+  # How many times a single boat can be used for travel before it breaks.
+  # Set to 0 for unbreakable boat (infinite uses, behaves like destination has a lighthouse).
+  # Range: 0-10
+  boat_uses: 1
+
+  # Common Archipelago options
+  accessibility: items
+  progression_balancing: true
