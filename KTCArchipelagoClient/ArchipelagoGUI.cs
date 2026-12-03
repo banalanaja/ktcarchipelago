@@ -5,9 +5,8 @@ using UnityEngine;
 namespace KTCArchipelagoClient
 {
     /// <summary>
-    /// Archipelago GUI overlay — drawn via a Harmony patch on Camera.OnGUI
-    /// so it works reliably under BepInEx IL2CPP even when the Unity message
-    /// callbacks are not forwarded to injected MonoBehaviours.
+    /// Archipelago GUI overlay rendered by the injected MonoBehaviour's OnGUI callback.
+    /// The component filters secondary cameras before forwarding the draw call.
     /// </summary>
     public static class ArchipelagoGUIRenderer
     {
@@ -31,6 +30,7 @@ namespace KTCArchipelagoClient
         private static bool   _isTyping      = false;
         private static Vector2 _hudScrollPos = Vector2.zero;
         private static int    _hudChatClosedFrame = -1;
+        private static int    _hudChatOpenedFrame = -1;
         private static float  _hudLastActivityTime = 0f;
 
         private static readonly string[] _apItems = new string[]
@@ -342,7 +342,7 @@ namespace KTCArchipelagoClient
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Hint Gems")) Plugin.SendChatMessage("!hint Gems");
+            if (GUILayout.Button("Hint Gem Bag")) Plugin.SendChatMessage("!hint Gem Bag");
             if (GUILayout.Button("Hint Hermits")) Plugin.SendChatMessage("!hint Stable Hermit");
             if (GUILayout.Button("Hint Coin Pouch")) Plugin.SendChatMessage("!hint Coin Pouch");
             if (GUILayout.Button("Hint Statues")) Plugin.SendChatMessage("!hint Statue of Archery");
@@ -690,6 +690,7 @@ namespace KTCArchipelagoClient
         {
             if (_windowVisible) return;
             _hudChatActive = true;
+            _hudChatOpenedFrame = UnityEngine.Time.frameCount;
             _hudChatInput = "";
             _hudLastActivityTime = UnityEngine.Time.unscaledTime;
         }
@@ -788,7 +789,8 @@ namespace KTCArchipelagoClient
                     }
                     else if (ev.type == EventType.KeyDown)
                     {
-                        if (ev.keyCode == KeyCode.Return || ev.keyCode == KeyCode.KeypadEnter)
+                        if ((ev.keyCode == KeyCode.Return || ev.keyCode == KeyCode.KeypadEnter) &&
+                            UnityEngine.Time.frameCount != _hudChatOpenedFrame)
                         {
                             if (!string.IsNullOrEmpty(_hudChatInput.Trim()))
                             {

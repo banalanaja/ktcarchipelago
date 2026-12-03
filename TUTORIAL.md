@@ -87,10 +87,7 @@ assemblies da sua instalação do jogo:
 1. Abra o jogo `KingdomTwoCrowns.exe`.
 2. A HUD nativa exibe notificações de itens e estado. A janela auxiliar de conexão
    aparece sobreposta à tela do jogo quando você pressiona F11.
-3. Insira as credenciais de acesso nos respectivos campos da aba de conexão:
-   * **Host / Address**: O IP/porta do servidor (ex: `archipelago.gg:12345` ou `localhost:38281`).
-   * **Slot Name**: O nome do seu jogador definido no YAML (exatamente igual, respeitando maiúsculas/minúsculas).
-   * **Password**: Deixe em branco se o servidor não tiver senha, ou digite a senha correspondente.
+3. Abra o arquivo `BepInEx/config/com.antigravity.ktcarchipelago.cfg` e configure `Server Address`, `Server Port`, `Slot Name` e `Password`. A aba Connection exibe esses valores como leitura e oferece **Reload Config File** para aplicar alterações sem reiniciar o jogo.
 4. Clique em **Connect**.
 5. O chat no jogo informará se a conexão foi estabelecida com sucesso. Caso conecte no meio de um jogo, o mod sincronizará todos os itens e desbloqueios recebidos anteriormente de forma instantânea!
 
