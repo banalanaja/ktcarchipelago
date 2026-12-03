@@ -278,7 +278,7 @@ namespace KTCArchipelagoClient
 
         public void SendMultiplePackets(ArchipelagoPacketBase[] packets)
         {
-            Task.Run(async () => await SendMultiplePacketsAsync(packets));
+            SendMultiplePacketsAsync(packets).GetAwaiter().GetResult();
         }
 
         public Task SendPacketAsync(ArchipelagoPacketBase packet)

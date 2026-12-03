@@ -53,7 +53,7 @@ Este documento resume as correÃ§Ãµes feitas, os testes executados e os resul
 
 ### 1. CompilaÃ§Ã£o do C# Client com DependÃªncias
 - **Ajuste no CSPROJ**: Adicionada a referÃªncia a `UnityEngine.TextRenderingModule.dll` no arquivo `KTCArchipelagoClient.csproj` para suportar a classe `Font`.
-- **Comando**: `rtk dotnet build KTCArchipelagoClient/KTCArchipelagoClient.csproj`
+- **Comando**: `dotnet build KTCArchipelagoClient/KTCArchipelagoClient.csproj -p:KtcGameRoot="C:\\Games\\Kingdom Two Crowns"`
 - **Resultado**: Sucesso absoluto (0 erros, 31 avisos).
 
 ### 2. Testes de Unidade do APWorld

@@ -73,7 +73,8 @@ Guarde as informações geradas:
 
 Para conectar o jogo ao servidor do Archipelago, você deve rodar o jogo com o carregador de mods BepInEx 6 (IL2CPP) e a DLL do cliente.
 
-Os arquivos modificados já estão prontos no diretório deste projeto:
+O código-fonte do cliente está neste repositório. Compile-o localmente com as
+assemblies da sua instalação do jogo:
 1. Certifique-se de que a pasta `BepInEx` está localizada na pasta raiz do seu jogo **Kingdom Two Crowns** (onde fica o executável `KingdomTwoCrowns.exe`).
 2. Compile o cliente informando `-p:KtcGameRoot="C:\\Games\\Kingdom Two Crowns"` ou copie a DLL resultante para `BepInEx/plugins/`.
 
