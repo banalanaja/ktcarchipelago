@@ -393,6 +393,7 @@ namespace KTCArchipelagoClient
                     RandomizeMountsEnabled = ReadSlotBool(success.SlotData, "randomize_mounts", true);
                     RandomizeHermitsEnabled = ReadSlotBool(success.SlotData, "randomize_hermits", true);
                     ResetPortalProgress();
+                    RestorePortalProgressFromSession();
 
                     Session.Items.ItemReceived += (helper) =>
                     {
@@ -574,6 +575,25 @@ namespace KTCArchipelagoClient
             _pendingPortalLocations.Clear();
             _destroyedPortalCount = 0;
             _goalSent = false;
+        }
+
+        private static void RestorePortalProgressFromSession()
+        {
+            if (Session == null) return;
+            foreach (var locationId in Session.Locations.AllLocationsChecked)
+            {
+                var locationName = Session.Locations.GetLocationNameFromId(locationId);
+                if (locationName != null && locationName.Contains(" Portal"))
+                {
+                    _destroyedPortalLocations.Add(locationName);
+                }
+            }
+            _destroyedPortalCount = _destroyedPortalLocations.Count;
+            if (_destroyedPortalCount >= RequiredPortals && Session.Socket.Connected)
+            {
+                Session.Socket.SendPacket(new StatusUpdatePacket { Status = ArchipelagoClientState.ClientGoal });
+                _goalSent = true;
+            }
         }
 
         public static void RecordDestroyedPortal(string locationName)

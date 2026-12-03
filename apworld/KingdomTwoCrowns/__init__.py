@@ -27,8 +27,10 @@ class KingdomTwoCrownsWorld(World):
     def create_items(self):
         # Cliff portals are checks in the client, but never receive progression
         # items. Archipelago may still place filler there.
-        for i in range(1, 6):
-            self.options.exclude_locations.value.add(f"Island {i} - Cliff Portal")
+        exclude_option = getattr(self.options, "exclude_locations", None)
+        if exclude_option is not None:
+            for i in range(1, 6):
+                exclude_option.value.add(f"Island {i} - Cliff Portal")
 
         # Build the pool from the options instead of silently treating every
         # configuration as the default one.
@@ -58,7 +60,7 @@ class KingdomTwoCrownsWorld(World):
             item_pool.append(ap_item)
 
         # Replace a deterministic percentage of filler slots with traps.
-        excluded_locations = set(self.options.exclude_locations.value)
+        excluded_locations = set(exclude_option.value) if exclude_option is not None else set()
         total_locations = len(location_table) - len(excluded_locations)
         remaining_slots = max(0, total_locations - len(item_pool))
         trap_items = [item for item in item_table if item.classification == "trap"]
@@ -83,6 +85,9 @@ class KingdomTwoCrownsWorld(World):
         required_portals = self.options.required_portals.value
 
         def win_condition(state) -> bool:
+            # Archipelago uses location reachability to validate a generated
+            # playthrough. The runtime client sends ClientGoal only after the
+            # corresponding portal checks are actually completed.
             portals_destroyed = 0
             for i in range(1, 6):
                 if state.can_reach(f"Island {i} - Dock Portal", "Location", self.player):
